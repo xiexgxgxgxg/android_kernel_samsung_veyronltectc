@@ -397,6 +397,7 @@ static void audit_printk_skb(struct sk_buff *skb)
 #ifdef CONFIG_PROC_AVC
 	if (nlh->nlmsg_type != AUDIT_EOE && nlh->nlmsg_type != AUDIT_NETFILTER_CFG) {
 		sec_avc_log("%s\n", data);
+		pr_notice("SECAVC %s\n", data);
 #else
 	if (nlh->nlmsg_type != AUDIT_EOE) {
 		if (printk_ratelimit())
