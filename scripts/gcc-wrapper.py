@@ -61,6 +61,11 @@ def interpret_warning(line):
     line = line.rstrip('\n')
     m = warning_re.match(line)
     if m and m.group(2) not in allowed_warnings:
+        # KernelSU (drivers/kernelsu) is an imported third-party drop; do not
+        # make its warnings fatal, otherwise every KernelSU update would have
+        # to be added to allowed_warnings by hand.
+        if "drivers/kernelsu/" in line:
+            return
         print("error, forbidden warning:", m.group(2))
 
         # If there is a warning, remove any object if it exists.
