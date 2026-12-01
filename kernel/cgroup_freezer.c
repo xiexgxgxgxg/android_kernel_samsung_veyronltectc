@@ -475,6 +475,7 @@ static struct cftype files[] = {
 
 struct cgroup_subsys freezer_cgrp_subsys = {
 	.css_alloc	= freezer_css_alloc,
+	.allow_attach	= subsys_cgroup_allow_attach,
 	.css_online	= freezer_css_online,
 	.css_offline	= freezer_css_offline,
 	.css_free	= freezer_css_free,

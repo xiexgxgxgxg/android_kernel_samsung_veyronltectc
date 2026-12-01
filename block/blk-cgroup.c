@@ -927,6 +927,7 @@ static int blkcg_can_attach(struct cgroup_subsys_state *css,
 
 struct cgroup_subsys blkio_cgrp_subsys = {
 	.css_alloc = blkcg_css_alloc,
+	.allow_attach = subsys_cgroup_allow_attach,
 	.css_offline = blkcg_css_offline,
 	.css_free = blkcg_css_free,
 	.can_attach = blkcg_can_attach,

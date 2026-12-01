@@ -1478,6 +1478,7 @@ static int cpuset_allow_attach(struct cgroup_subsys_state *css,
 		tcred = __task_cred(task);
 
 		if ((current != task) && !capable(CAP_SYS_ADMIN) &&
+		    !capable(CAP_SYS_NICE) &&
 		    !uid_eq(cred->euid, tcred->uid) &&
 		    !uid_eq(cred->euid, tcred->suid))
 			return -EACCES;

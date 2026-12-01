@@ -277,6 +277,7 @@ void cpuacct_account_field(struct task_struct *p, int index, u64 val)
 
 struct cgroup_subsys cpuacct_cgrp_subsys = {
 	.css_alloc	= cpuacct_css_alloc,
+	.allow_attach	= subsys_cgroup_allow_attach,
 	.css_free	= cpuacct_css_free,
 	.legacy_cftypes	= files,
 	.early_init	= 1,
