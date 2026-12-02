@@ -357,7 +357,11 @@ void track_throne()
 			ksu_invalidate_manager_uid();
 		}
 		pr_info("Searching manager...\n");
-		search_manager("/data/app", 2, &uid_list);
+		/* Android 10+ installs to /data/app/~~<hash>/<pkg>-<hash>==/base.apk,
+		 * which is one level deeper than the pre-10 
+		 * /data/app/<pkg>/base.apk layout that depth 2 covered.  Depth 3
+		 * reaches base.apk in both layouts. */
+		search_manager("/data/app", 3, &uid_list);
 		pr_info("Search manager finished\n");
 	}
 
