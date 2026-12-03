@@ -41,6 +41,8 @@
  * are still decoded by sdlog_decode.py.
  */
 #include <linux/kernel.h>
+#include <linux/namei.h>
+#include <linux/path.h>
 #include <linux/init.h>
 #include <linux/types.h>
 #include <linux/string.h>
@@ -87,7 +89,15 @@ struct sdlog_sb {
 	u32 sum;
 };
 
-static int sdlog_enable = 1;
+/*
+ * W2017: default OFF.  This writer talks to the card through the MMC core,
+ * bypassing the block layer, and it keeps writing to the last 8 MiB of the
+ * card even after a filesystem has been mounted from it - which corrupts the
+ * mounted FAT ("I/O error" on every write, unreadable root directory).  Boot
+ * logging on the card is only wanted while chasing a boot loop; enable it
+ * explicitly with sdlog_enable=1 on the kernel command line.
+ */
+static int sdlog_enable = 0;
 static int sdlog_period_ms = 300;
 static int sdlog_verbose;
 core_param(sdlog_enable, sdlog_enable, int, 0644);
@@ -327,6 +337,16 @@ static void sdlog_load_state(struct mmc_card *card)
 	sdlog_sb_slot = sdlog_boot & 1;
 }
 
+static bool sdlog_blk_present(void)
+{
+	struct path p;
+
+	if (kern_path("/dev/mmcblk0", LOOKUP_FOLLOW, &p) != 0)
+		return false;
+	path_put(&p);
+	return true;
+}
+
 static void sdlog_flush(void)
 {
 	struct mmc_card *card = NULL;
@@ -339,6 +359,15 @@ static void sdlog_flush(void)
 
 	if (!sdlog_enable)
 		return;
+
+	/*
+	 * Once the card is registered as a block device userspace can mount a
+	 * filesystem from it; from that point on these raw writes would land
+	 * inside that filesystem.  Stop here.
+	 */
+	if (sdlog_blk_present())
+		return;
+
 	card = sdlog_card();
 	if (!card) {
 		if (sdlog_attempts < 5)
