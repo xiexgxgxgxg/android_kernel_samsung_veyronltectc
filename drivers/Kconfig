@@ -219,5 +219,4 @@ source "drivers/adsp_factory/Kconfig"
 source "drivers/gator/Kconfig"
 
 source "drivers/ccic/Kconfig"
-source "drivers/kernelsu/Kconfig"
 endmenu

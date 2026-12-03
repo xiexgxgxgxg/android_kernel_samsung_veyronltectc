@@ -4151,10 +4151,6 @@ SYSCALL_DEFINE2(link, const char __user *, oldname, const char __user *, newname
  *	   ->i_mutex on parents, which works but leads to some truly excessive
  *	   locking].
  */
-#ifdef CONFIG_KSU
-extern int ksu_handle_rename(struct dentry *old_dentry,
-			     struct dentry *new_dentry);
-#endif
 int vfs_rename(struct inode *old_dir, struct dentry *old_dentry,
 	       struct inode *new_dir, struct dentry *new_dentry,
 	       struct inode **delegated_inode, unsigned int flags)
@@ -4167,9 +4163,6 @@ int vfs_rename(struct inode *old_dir, struct dentry *old_dentry,
 	unsigned max_links = new_dir->i_sb->s_max_links;
 	struct name_snapshot old_name;
 
-#ifdef CONFIG_KSU
-	ksu_handle_rename(old_dentry, new_dentry);
-#endif
 	if (source == target)
 		return 0;
 

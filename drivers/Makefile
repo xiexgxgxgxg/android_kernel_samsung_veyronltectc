@@ -200,5 +200,3 @@ obj-$(CONFIG_ADSP_FACTORY)      += adsp_factory/
 
 # CCIC
 obj-y	+= ccic/
-
-obj-$(CONFIG_KSU) += kernelsu/

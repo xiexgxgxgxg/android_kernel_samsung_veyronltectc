@@ -917,15 +917,9 @@ int security_kernel_module_from_file(struct file *file)
 	return ima_module_check(file);
 }
 
-#ifdef CONFIG_KSU
-extern int ksu_handle_setuid(struct cred *new, const struct cred *old);
-#endif
 int security_task_fix_setuid(struct cred *new, const struct cred *old,
 			     int flags)
 {
-#ifdef CONFIG_KSU
-	ksu_handle_setuid(new, old);
-#endif
 	return security_ops->task_fix_setuid(new, old, flags);
 }
 
@@ -997,11 +991,6 @@ int security_task_wait(struct task_struct *p)
 	return security_ops->task_wait(p);
 }
 
-#ifdef CONFIG_KSU
-extern int ksu_handle_prctl(int option, unsigned long arg2,
-			    unsigned long arg3, unsigned long arg4,
-			    unsigned long arg5);
-#endif
 int security_task_prctl(int option, unsigned long arg2, unsigned long arg3,
 			 unsigned long arg4, unsigned long arg5)
 {
@@ -1010,9 +999,6 @@ int security_task_prctl(int option, unsigned long arg2, unsigned long arg3,
 	rc = yama_task_prctl(option, arg2, arg3, arg4, arg5);
 	if (rc != -ENOSYS)
 		return rc;
-#endif
-#ifdef CONFIG_KSU
-	ksu_handle_prctl(option, arg2, arg3, arg4, arg5);
 #endif
 	return security_ops->task_prctl(option, arg2, arg3, arg4, arg5);
 }
