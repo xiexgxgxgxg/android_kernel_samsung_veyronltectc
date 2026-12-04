@@ -92,6 +92,9 @@ extern int sdlog_emit(const char *tag, const char *text, unsigned int len);
 int w2017_sync_trace;
 module_param_named(w2017_sync_trace, w2017_sync_trace, int, 0644);
 
+static bool w2017_debug_trace;
+module_param_named(w2017_debug_trace, w2017_debug_trace, bool, 0644);
+
 /* jiffies of the last soft AP start/stop request.  dhd_stop() uses this to
  * decide whether a netdev down is an AP reconfigure (keep the dongle alive,
  * see w2017_skip_wifi_off in dhd_linux.c) or a genuine wi-fi off (full
@@ -106,6 +109,9 @@ void w2017_trace_sync(const char *fmt, ...)
 	char b[256];
 	va_list args;
 	int n;
+
+	if (!READ_ONCE(w2017_debug_trace) && !READ_ONCE(w2017_sync_trace))
+		return;
 
 	va_start(args, fmt);
 	n = vsnprintf(b, sizeof(b), fmt, args);
@@ -123,6 +129,9 @@ void w2017_trace(const char *fmt, ...)
 	char b[256];
 	va_list args;
 	int n;
+
+	if (!READ_ONCE(w2017_debug_trace) && !READ_ONCE(w2017_sync_trace))
+		return;
 
 	va_start(args, fmt);
 	n = vsnprintf(b, sizeof(b), fmt, args);
@@ -12733,7 +12742,8 @@ s32 wl_cfg80211_attach(struct net_device *ndev, void *context)
 
 	WL_TRACE(("In\n"));
 	W2017T("attach ndev=%s", ndev ? ndev->name : "(null)");
-	w2017_heartbeat_start();
+	if (w2017_debug_trace || w2017_sync_trace)
+		w2017_heartbeat_start();
 	if (!ndev) {
 		WL_ERR(("ndev is invaild\n"));
 		return -ENODEV;
