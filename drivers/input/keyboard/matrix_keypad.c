@@ -544,7 +544,7 @@ static void keypad_led_on(const struct matrix_keypad_platform_data *pdata)
 		else
 			keypad_led_active = true;
 	}
-	schedule_delayed_work(&keypad_led_work,
+	mod_delayed_work(system_wq, &keypad_led_work,
 		msecs_to_jiffies(keypad_led_timeout_ms > 0 ?
 			keypad_led_timeout_ms : 5000));
 }
