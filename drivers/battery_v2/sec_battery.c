@@ -580,7 +580,15 @@ static int sec_bat_check_afc_temp(struct sec_battery_info *battery, int input_cu
 				}
 				break;
 			case POWER_SUPPLY_TYPE_HV_MAINS_CHG_LIMIT:
+#ifdef CONFIG_MACH_VEYRONLTE_CHN_CTC
+				/* Ending a power-saving request must not override a hot
+				 * charger. Use the original recovery hysteresis even
+				 * when SIOP initiated the transition to 5 V. */
+				if (battery->chg_limit &&
+				    battery->chg_temp < battery->pdata->chg_high_temp_recovery) {
+#else
 				if (battery->chg_limit && ((battery->chg_temp < battery->pdata->chg_high_temp_recovery) || battery->vbus_chg_by_siop)) {
+#endif
 					/* vbus level : 5V --> 9V */
 					if (battery->chg_limit_recovery_cable == POWER_SUPPLY_TYPE_HV_MAINS_12V) {
 						muic_afc_set_voltage(SEC_INPUT_VOLTAGE_12V);
@@ -753,7 +761,14 @@ static int sec_bat_set_charging_current(struct sec_battery_info *battery)
 		}
 #endif
 		/* do not use heating control with hv wireless charger */
-		if (battery->capacity <= battery->threshold_capacity) {
+		if (battery->capacity <= battery->threshold_capacity
+#ifdef CONFIG_MACH_VEYRONLTE_CHN_CTC
+		    /* Keep the low-SOC shortcut for cool devices only. */
+		    && !(battery->pdata->chg_temp_check &&
+			 is_hv_wire_type(battery->cable_type) &&
+			 battery->chg_temp > battery->pdata->chg_high_temp)
+#endif
+		    ) {
 			if(!is_hv_wireless_type(battery->cable_type)) {
 				if (battery->cable_type == POWER_SUPPLY_TYPE_WIRELESS_PACK ||
 					battery->cable_type == POWER_SUPPLY_TYPE_WIRELESS_PACK_TA) {

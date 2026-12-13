@@ -219,7 +219,6 @@ struct abov_touchkey_dt_data {
 };
 
 static int abov_touchkey_led_status;
-static int abov_touchled_cmd_reserved;
 
 static int abov_tk_suspend(struct device *dev);
 static int abov_tk_input_open(struct input_dev *dev);
@@ -983,17 +982,14 @@ static ssize_t touchkey_led_control(struct device *dev,
 		cmd = CMD_LED_OFF;
 
 	if (!info->enabled){
-		abov_touchled_cmd_reserved = 1;
 		goto out;
 	}
 
 	ret = abov_tk_i2c_write(client, ABOV_BTNSTATUS, &cmd, 1);
 	if (ret < 0){
 		input_err(true, &client->dev, "%s fail(%d)\n", __func__, ret);
-		abov_touchled_cmd_reserved = 1;
 		goto out;
 	}
-	abov_touchled_cmd_reserved = 0;
 	input_info(true, &client->dev, "%s %s\n", __func__, data ? "ON" : "OFF");
 
 out:
@@ -2613,14 +2609,15 @@ static int abov_tk_resume(struct device *dev)
 	if (info->glovemode)
 		abov_glove_mode_enable(client, CMD_GLOVE_ON);
 
-	if (abov_touchled_cmd_reserved && \
-		abov_touchkey_led_status == CMD_LED_ON) {
-		abov_touchled_cmd_reserved = 0;
+	/* Opening the W2017 cuts power to the outer keys. The framework
+	 * caches BUTTONS, so a still-on request may never be sent again.
+	 * Replay the last request after the controller finishes resetting. */
+	if (abov_touchkey_led_status == CMD_LED_ON) {
 		led_data = abov_touchkey_led_status;
 
 		abov_tk_i2c_write(client, ABOV_BTNSTATUS, &led_data, 1);
 
-		input_info(true, &info->client->dev, "%s: LED reserved on\n", __func__);
+		input_info(true, &info->client->dev, "%s: LED restored\n", __func__);
 	}
 
 	enable_irq(info->irq);
@@ -2710,7 +2707,9 @@ static int abov_tk_input_open(struct input_dev *dev)
 	if (info->pinctrl) {
 		int retval;
 		retval = abov_pinctrl_configure(info, true);
-		input_info(true, &info->client->dev, "failed to put the pin in active state\n");
+		if (retval)
+			input_err(true, &info->client->dev,
+				"touchkey active pinctrl failed: %d\n", retval);
 	}
 
 	return 0;
@@ -2727,7 +2726,9 @@ static void abov_tk_input_close(struct input_dev *dev)
 	if (info->pinctrl) {
 		int retval;
 		retval = abov_pinctrl_configure(info, false);
-		input_info(true, &info->client->dev, "failed to put the pin in suspend state\n");
+		if (retval)
+			input_err(true, &info->client->dev,
+				"touchkey suspend pinctrl failed: %d\n", retval);
 	}
 
 }

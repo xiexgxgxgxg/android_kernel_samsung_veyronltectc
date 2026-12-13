@@ -3535,6 +3535,50 @@ init_kthread:
 		kthread_stop(hotplug_task);
 }
 
+#ifdef CONFIG_MACH_VEYRONLTE_CHN_CTC
+/*
+ * No userspace thermal-engine on this product. Keep the interrupt trips
+ * for emergency mitigation and request a softer cap for sustained load.
+ * The existing mitigation worker combines it with all other limits.
+ * Deferrable work does not wake an idle phone for a temperature sample.
+ */
+static unsigned int veyron_cap = UINT_MAX;
+static void veyron_check_load(struct work_struct *work);
+static DECLARE_DEFERRABLE_WORK(veyron_load_work, veyron_check_load);
+
+static void veyron_check_load(struct work_struct *work)
+{
+	static const unsigned int sensors[] = { 4, 6, 9, 11 };
+	unsigned int i, cap = READ_ONCE(veyron_cap);
+	long temp, hottest = 0;
+	bool valid = true;
+
+	for (i = 0; i < ARRAY_SIZE(sensors); i++) {
+		if (therm_get_temp(sensors[i], THERM_TSENS_ID, &temp)) {
+			valid = false;
+			continue;
+		}
+		hottest = max(hottest, temp);
+	}
+	if (hottest >= 78)
+		cap = 1036800;
+	else if (hottest >= 70 && cap == UINT_MAX)
+		cap = 1555200;
+	else if (valid && hottest < 60)
+		cap = UINT_MAX;
+	else if (valid && hottest < 68 && cap == 1036800)
+		cap = 1555200;
+
+	if (cap != READ_ONCE(veyron_cap)) {
+		WRITE_ONCE(veyron_cap, cap);
+		pr_info_ratelimited("W2017 thermal %ld C, CPU cap %u kHz\n",
+				    hottest, cap == UINT_MAX ? 0 : cap);
+		complete(&freq_mitigation_complete);
+	}
+	schedule_delayed_work(&veyron_load_work, 2 * HZ);
+}
+#endif
+
 static __ref int do_freq_mitigation(void *data)
 {
 	int ret = 0;
@@ -3554,6 +3598,9 @@ static __ref int do_freq_mitigation(void *data)
 			max_freq_req = (cpus[cpu].max_freq) ?
 					msm_thermal_info.freq_limit :
 					UINT_MAX;
+#ifdef CONFIG_MACH_VEYRONLTE_CHN_CTC
+			max_freq_req = min(max_freq_req, READ_ONCE(veyron_cap));
+#endif
 			max_freq_req = min(max_freq_req,
 					cpus[cpu].user_max_freq);
 
@@ -3704,6 +3751,9 @@ init_freq_thread:
 				PTR_ERR(freq_mitigation_task));
 		return;
 	}
+#ifdef CONFIG_MACH_VEYRONLTE_CHN_CTC
+	schedule_delayed_work(&veyron_load_work, 2 * HZ);
+#endif
 }
 
 int msm_thermal_get_freq_plan_size(uint32_t cluster, unsigned int *table_len)
@@ -6004,6 +6054,14 @@ static int fetch_cpu_mitigaiton_info(struct msm_thermal_data *data,
 		create_alias_name(_cpu, limits, pdev);
 	}
 
+#ifdef CONFIG_MACH_VEYRONLTE_CHN_CTC
+	/* The stock W2017 QCDT only lists boot mitigation CPUs. The kernel
+	 * switches to interrupts at late init, so use the same CPU set for
+	 * the existing emergency frequency trip when its mask is absent. */
+	if (!data->freq_mitig_control_mask)
+		data->freq_mitig_control_mask = data->bootup_freq_control_mask;
+#endif
+
 fetch_mitig_exit:
 	return err;
 }
@@ -7028,6 +7086,9 @@ static int msm_thermal_dev_exit(struct platform_device *inp_dev)
 	struct cluster_info *cluster_ptr = NULL;
 	struct rail *r = NULL;
 
+#ifdef CONFIG_MACH_VEYRONLTE_CHN_CTC
+	cancel_delayed_work_sync(&veyron_load_work);
+#endif
 	unregister_reboot_notifier(&msm_thermal_reboot_notifier);
 	if (msm_therm_debugfs && msm_therm_debugfs->parent)
 		debugfs_remove_recursive(msm_therm_debugfs->parent);
