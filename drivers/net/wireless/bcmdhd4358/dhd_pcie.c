@@ -4565,6 +4565,11 @@ dhdpcie_handle_mb_data(dhd_bus_t *bus)
 		dhdpcie_checkdied(bus, NULL, 0);
 #endif
 		bus->dhd->busstate = DHD_BUS_DOWN;
+#ifdef CONFIG_MACH_VEYRONLTE_CHN_CTC
+		/* Do not wait for the next ioctl (which may never come asleep). */
+		if (bus->dhd->up && !bus->dhd->dongle_reset)
+			dhd_os_send_hang_message(bus->dhd);
+#endif
 	}
 }
 
